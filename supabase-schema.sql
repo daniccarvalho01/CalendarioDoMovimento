@@ -12,11 +12,15 @@ create table if not exists public.clinics (
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  role text not null check (role in ('parent', 'doctor')),
+  role text not null check (role in ('parent', 'doctor', 'both')),
   full_name text not null,
   clinic_id uuid not null references public.clinics(id) on delete cascade,
   created_at timestamptz not null default now()
 );
+
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles
+  add constraint profiles_role_check check (role in ('parent', 'doctor', 'both'));
 
 create table if not exists public.children (
   id uuid primary key default gen_random_uuid(),
@@ -103,7 +107,7 @@ to authenticated
 with check (
   parent_id = auth.uid()
   and clinic_id = public.current_profile_clinic()
-  and public.current_profile_role() = 'parent'
+  and public.current_profile_role() in ('parent', 'both')
 );
 
 drop policy if exists "parents read own children doctors read clinic children" on public.children;
@@ -113,7 +117,7 @@ to authenticated
 using (
   parent_id = auth.uid()
   or (
-    public.current_profile_role() = 'doctor'
+      public.current_profile_role() in ('doctor', 'both')
     and clinic_id = public.current_profile_clinic()
   )
 );
@@ -125,14 +129,14 @@ to authenticated
 using (
   parent_id = auth.uid()
   or (
-    public.current_profile_role() = 'doctor'
+    public.current_profile_role() in ('doctor', 'both')
     and clinic_id = public.current_profile_clinic()
   )
 )
 with check (
   parent_id = auth.uid()
   or (
-    public.current_profile_role() = 'doctor'
+    public.current_profile_role() in ('doctor', 'both')
     and clinic_id = public.current_profile_clinic()
   )
 );
@@ -148,7 +152,7 @@ using (
     and (
       c.parent_id = auth.uid()
       or (
-        public.current_profile_role() = 'doctor'
+        public.current_profile_role() in ('doctor', 'both')
         and c.clinic_id = public.current_profile_clinic()
       )
     )

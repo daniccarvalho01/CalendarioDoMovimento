@@ -11,10 +11,12 @@ O app ja esta pre-configurado com a URL e a anon public key do projeto Supabase 
 Depois disso:
 
 - Pediatra cria acesso como pediatra e informa o nome da clínica.
+- Quem precisa usar as duas áreas cria acesso como "Sou ambos".
 - O painel do pediatra mostra o código da clínica.
 - Pais criam acesso como responsável usando o código da clínica.
 - Pais veem apenas os próprios filhos.
 - Pediatra vê apenas pacientes vinculados à sua clínica.
+- O perfil "ambos" alterna entre Responsáveis e Pediatra no mesmo login.
 
 ## Configuração do Supabase
 
@@ -29,6 +31,7 @@ Depois disso:
 - Login com Supabase Auth.
 - Dados em banco de dados em nuvem.
 - Permissões por perfil: responsável e pediatra.
+- Perfil combinado para pediatra que também quer usar a área de responsável.
 - Vínculo dos pacientes por clínica.
 - Dados do responsável e telefone.
 - Peso, altura, cálculo de IMC e bonequinho personalizado por cor.

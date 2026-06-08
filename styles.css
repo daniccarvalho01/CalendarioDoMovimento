@@ -183,6 +183,7 @@ p {
 
 .role-switch {
   width: 100%;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .is-hidden {

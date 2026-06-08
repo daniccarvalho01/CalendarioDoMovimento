@@ -15,6 +15,7 @@ const state = {
   currentMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedColor: colors[0],
   authRole: "parent",
+  view: "parent",
   patientSearch: "",
 };
 
@@ -27,6 +28,7 @@ const els = {
   authForm: document.querySelector("#authForm"),
   localFileWarning: document.querySelector("#localFileWarning"),
   parentRoleButton: document.querySelector("#parentRoleButton"),
+  bothRoleButton: document.querySelector("#bothRoleButton"),
   doctorRoleButton: document.querySelector("#doctorRoleButton"),
   clinicNameLabel: document.querySelector("#clinicNameLabel"),
   clinicCodeLabel: document.querySelector("#clinicCodeLabel"),
@@ -155,8 +157,9 @@ function initSupabase() {
 function switchAuthRole(role) {
   state.authRole = role;
   els.parentRoleButton.classList.toggle("is-active", role === "parent");
+  els.bothRoleButton.classList.toggle("is-active", role === "both");
   els.doctorRoleButton.classList.toggle("is-active", role === "doctor");
-  els.clinicNameLabel.classList.toggle("is-hidden", role !== "doctor");
+  els.clinicNameLabel.classList.toggle("is-hidden", role === "parent");
   els.clinicCodeLabel.classList.toggle("is-hidden", role !== "parent");
 }
 
@@ -197,10 +200,11 @@ function showAppForRole() {
   els.appContent.classList.remove("is-hidden");
   const role = state.profile?.role;
   const name = state.profile?.full_name || state.user?.email || "";
-  els.sessionLabel.textContent = `${role === "doctor" ? "Pediatra" : "Responsável"} · ${name}`;
+  const roleLabel = role === "doctor" ? "Pediatra" : role === "both" ? "Pediatra e responsável" : "Responsável";
+  els.sessionLabel.textContent = `${roleLabel} · ${name}`;
 
-  els.parentMode.classList.toggle("is-hidden", role !== "parent");
-  els.doctorMode.classList.toggle("is-hidden", role !== "doctor");
+  els.parentMode.classList.toggle("is-hidden", role === "doctor");
+  els.doctorMode.classList.toggle("is-hidden", role === "parent");
   els.openFamilyButton.classList.add("is-hidden");
 
   if (role === "doctor") {
@@ -231,7 +235,7 @@ async function ensureProfile() {
   let clinicId = els.clinicCode.value.trim();
   let clinicName = "";
 
-  if (role === "doctor") {
+  if (role === "doctor" || role === "both") {
     const { data: clinic, error: clinicError } = await state.supabase
       .from("clinics")
       .insert({ name: els.clinicName.value.trim() || "Clínica sem nome", owner_id: state.user.id })
@@ -377,6 +381,11 @@ function getSelectedKid() {
   return state.kids.find((kid) => kid.id === state.selectedKidId) || null;
 }
 
+function parentKids() {
+  if (!state.user) return [];
+  return state.kids.filter((kid) => kid.parentId === state.user.id);
+}
+
 function toKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -462,7 +471,7 @@ async function persistDay(kid, key) {
 }
 
 async function toggleDay(kid, key) {
-  if (!kid || state.profile?.role !== "parent") return;
+  if (!kid || !["parent", "both"].includes(state.profile?.role)) return;
   const current = kid.days[key];
   const date = fromKey(key);
   const tomorrowKey = toKey(addDays(date, 1));
@@ -484,8 +493,17 @@ async function toggleDay(kid, key) {
 
 function switchView(view) {
   const role = state.profile?.role;
-  const nextView = role === "doctor" ? "doctor" : "parent";
+  const nextView = role === "both" ? view : role === "doctor" ? "doctor" : "parent";
   if (view !== nextView) return;
+  state.view = nextView;
+  if (nextView === "parent" && state.profile?.role === "both") {
+    const ownKids = parentKids();
+    const selected = getSelectedKid();
+    if (!selected || selected.parentId !== state.user.id) {
+      state.selectedKidId = ownKids[0]?.id || "";
+      fillKidForm(getSelectedKid());
+    }
+  }
   els.parentView.classList.toggle("is-hidden", nextView !== "parent");
   els.doctorView.classList.toggle("is-hidden", nextView !== "doctor");
   els.parentMode.classList.toggle("is-active", nextView === "parent");
@@ -515,7 +533,8 @@ function renderSwatches() {
 
 function renderKidList() {
   els.kidList.innerHTML = "";
-  state.kids.forEach((kid) => {
+  const kids = state.profile?.role === "both" ? parentKids() : state.kids;
+  kids.forEach((kid) => {
     const item = els.kidItemTemplate.content.firstElementChild.cloneNode(true);
     item.classList.toggle("is-active", kid.id === state.selectedKidId);
     item.querySelector(".mini-avatar").style.backgroundColor = kid.color;
@@ -598,7 +617,7 @@ function renderCalendar() {
     const button = document.createElement("button");
     button.className = `day ${value ? `is-${value}` : ""}`;
     button.type = "button";
-    button.disabled = !kid || state.profile?.role !== "parent";
+    button.disabled = !kid || !["parent", "both"].includes(state.profile?.role);
     button.innerHTML = `
       <span class="day-number">${day}</span>
       <span class="face" aria-hidden="true"></span>
@@ -768,7 +787,7 @@ function render() {
   renderStatus(kid);
   renderCalendar();
   renderCoach(kid);
-  if (state.profile?.role === "doctor") renderDoctorPanel();
+  if (["doctor", "both"].includes(state.profile?.role)) renderDoctorPanel();
 }
 
 function scheduleSoftReminder() {
@@ -805,7 +824,7 @@ function reminderLoop() {
 
 async function saveKid(event) {
   event.preventDefault();
-  if (state.profile?.role !== "parent") return;
+  if (!["parent", "both"].includes(state.profile?.role)) return;
   const existingId = els.kidId.value;
   const payload = {
     name: els.kidName.value.trim(),
@@ -838,7 +857,7 @@ async function saveKid(event) {
 
 async function saveDoctorNote(event) {
   event.preventDefault();
-  if (state.profile?.role !== "doctor") return;
+  if (!["doctor", "both"].includes(state.profile?.role)) return;
   const kid = getSelectedKid();
   if (!kid) return;
   const note = els.doctorNote.value.trim();
@@ -863,6 +882,7 @@ els.supabaseConfigForm.addEventListener("submit", (event) => {
 els.authForm.addEventListener("submit", signIn);
 els.signupButton.addEventListener("click", signUp);
 els.parentRoleButton.addEventListener("click", () => switchAuthRole("parent"));
+els.bothRoleButton.addEventListener("click", () => switchAuthRole("both"));
 els.doctorRoleButton.addEventListener("click", () => switchAuthRole("doctor"));
 els.logoutButton.addEventListener("click", logout);
 els.kidForm.addEventListener("submit", saveKid);
