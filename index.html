@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2f7d6d" />
+    <title>Calendário do Movimento</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <section class="auth-view" id="authView">
+        <div class="auth-card panel">
+          <p class="eyebrow">SOLUTION TECH · Supabase</p>
+          <h1>Entrar no Calendário do Movimento</h1>
+          <p class="auth-copy">Pais acessam apenas seus filhos. Pediatras acessam os pacientes vinculados à clínica.</p>
+          <p class="auth-warning is-hidden" id="localFileWarning">
+            Este app está aberto como arquivo local. Se o login falhar, teste por localhost ou publique na Netlify.
+          </p>
+
+          <form id="supabaseConfigForm" class="auth-form is-hidden">
+            <h2>Configuração da nuvem</h2>
+            <label>
+              Supabase URL
+              <input id="supabaseUrl" placeholder="https://seu-projeto.supabase.co" required />
+            </label>
+            <label>
+              Supabase anon key
+              <input id="supabaseAnonKey" placeholder="eyJ..." required />
+            </label>
+            <button class="ghost-button" type="submit">Salvar configuração</button>
+          </form>
+
+          <form id="authForm" class="auth-form">
+            <h2>Acesso</h2>
+            <div class="mode-switch role-switch" aria-label="Tipo de usuário">
+              <button class="mode-button is-active" id="parentRoleButton" type="button">Sou responsável</button>
+              <button class="mode-button" id="doctorRoleButton" type="button">Sou pediatra</button>
+            </div>
+            <label>
+              Nome
+              <input id="authName" autocomplete="name" placeholder="Seu nome" />
+            </label>
+            <label>
+              E-mail
+              <input id="authEmail" type="email" autocomplete="email" required placeholder="voce@email.com" />
+            </label>
+            <label>
+              Senha
+              <input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="mínimo 6 caracteres" />
+            </label>
+            <label id="clinicNameLabel">
+              Nome da clínica
+              <input id="clinicName" placeholder="Ex.: Clínica Pediátrica Vida" />
+            </label>
+            <label id="clinicCodeLabel" class="is-hidden">
+              Código da clínica
+              <input id="clinicCode" placeholder="Cole o código informado pelo pediatra" />
+            </label>
+            <div class="auth-actions">
+              <button class="primary-button" id="loginButton" type="submit">Entrar</button>
+              <button class="ghost-button" id="signupButton" type="button">Criar acesso</button>
+            </div>
+            <p class="auth-message" id="authMessage"></p>
+          </form>
+        </div>
+      </section>
+
+      <div id="appContent" class="is-hidden">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="sessionLabel">SOLUTION TECH · PWA Profissional</p>
+          <h1>Calendário de movimento infantil.</h1>
+        </div>
+        <div class="top-actions">
+          <div class="mode-switch" aria-label="Escolher área do sistema">
+            <button class="mode-button is-active" id="parentMode" type="button">Responsáveis</button>
+            <button class="mode-button" id="doctorMode" type="button">Pediatra</button>
+          </div>
+          <button class="ghost-button" id="notifyButton" type="button">Lembretes</button>
+          <button class="ghost-button" id="logoutButton" type="button">Sair</button>
+        </div>
+      </header>
+
+      <main class="parent-view" id="parentView">
+        <section class="panel kid-panel" aria-labelledby="kidTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Família</p>
+              <h2 id="kidTitle">Perfil da criança</h2>
+            </div>
+            <button class="ghost-button" id="newKidButton" type="button">Nova criança</button>
+          </div>
+
+          <form id="kidForm" class="kid-form">
+            <input type="hidden" id="kidId" />
+            <label>
+              Nome da criança
+              <input id="kidName" name="name" autocomplete="off" required placeholder="Ex.: Sofia" />
+            </label>
+            <div class="form-grid">
+              <label>
+                Peso (kg)
+                <input id="kidWeight" name="weight" type="number" min="1" step="0.1" required placeholder="32.5" />
+              </label>
+              <label>
+                Altura (cm)
+                <input id="kidHeight" name="height" type="number" min="30" step="0.1" required placeholder="138" />
+              </label>
+            </div>
+            <label>
+              Responsável
+              <input id="guardianName" name="guardian" autocomplete="off" placeholder="Nome do responsável" />
+            </label>
+            <label>
+              Telefone
+              <input id="guardianPhone" name="phone" inputmode="tel" autocomplete="off" placeholder="(00) 00000-0000" />
+            </label>
+            <label>
+              Meta combinada
+              <input id="kidGoal" name="goal" autocomplete="off" placeholder="Ex.: 30 min por dia, 6x na semana" />
+            </label>
+            <label>
+              Prêmio dos 6 dias
+              <input id="kidPrize" name="prize" autocomplete="off" placeholder="Ex.: passeio, brinquedo, cinema" />
+            </label>
+            <div class="avatar-builder" aria-label="Personalizar bonequinho">
+              <div class="avatar-preview" id="avatarPreview" aria-hidden="true"></div>
+              <div class="swatches" id="swatches"></div>
+            </div>
+            <button class="primary-button" type="submit">Salvar perfil</button>
+          </form>
+
+          <div class="kid-list" id="kidList"></div>
+        </section>
+
+        <section class="panel calendar-panel" aria-labelledby="calendarTitle">
+          <div class="calendar-head">
+            <button class="icon-button" id="prevMonth" type="button" title="Mês anterior" aria-label="Mês anterior">‹</button>
+            <div>
+              <p class="eyebrow" id="selectedKidLabel">Nenhuma criança selecionada</p>
+              <h2 id="calendarTitle">Calendário</h2>
+            </div>
+            <div class="calendar-actions">
+              <button class="ghost-button" id="printCalendarButton" type="button">Imprimir</button>
+              <button class="icon-button" id="nextMonth" type="button" title="Próximo mês" aria-label="Próximo mês">›</button>
+            </div>
+          </div>
+
+          <div class="print-header" id="printHeader"></div>
+          <div class="status-strip" id="statusStrip"></div>
+          <div class="weekdays" aria-hidden="true">
+            <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+          </div>
+          <div class="calendar-grid" id="calendarGrid" aria-label="Dias do mês"></div>
+        </section>
+
+        <aside class="panel coach-panel" aria-labelledby="coachTitle">
+          <div class="coach-card">
+            <div class="coach-avatar" aria-hidden="true"><span></span></div>
+            <div>
+              <p class="eyebrow">Mensagem do dia</p>
+              <h2 id="coachTitle">Pequenas vitórias contam.</h2>
+              <p id="coachMessage">Cadastre uma criança para começar o acompanhamento.</p>
+            </div>
+          </div>
+
+          <div class="rules">
+            <h3>Como funciona</h3>
+            <p>30 minutos ou mais de exercício físico valem 1 carinha feliz.</p>
+            <p>Com 6 dias seguidos, a criança conquista o prêmio combinado.</p>
+            <p>Se falhar dentro da sequência, a sequência recomeça e o dia seguinte fica sem telas.</p>
+          </div>
+
+          <div class="insights" id="insights"></div>
+        </aside>
+      </main>
+
+      <main class="doctor-view is-hidden" id="doctorView">
+        <section class="doctor-hero panel">
+          <div>
+            <p class="eyebrow">Painel do pediatra</p>
+            <h2>Acompanhamento da adesão dos pacientes</h2>
+            <p id="doctorClinicInfo">Visão consolidada para consultas, retornos e orientação familiar.</p>
+          </div>
+          <div class="doctor-actions">
+            <input id="patientSearch" type="search" placeholder="Buscar criança ou responsável" />
+            <button class="primary-button" id="exportReportButton" type="button">Gerar relatório</button>
+          </div>
+        </section>
+
+        <section class="doctor-metrics" id="doctorSummary" aria-label="Resumo dos pacientes"></section>
+
+        <section class="doctor-grid">
+          <div class="panel patient-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Pacientes</p>
+                <h2>Lista ativa</h2>
+              </div>
+            </div>
+            <div class="patient-list" id="doctorList"></div>
+          </div>
+
+          <div class="panel patient-detail">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow" id="doctorSelectedLabel">Selecione um paciente</p>
+                <h2 id="doctorDetailTitle">Resumo clínico</h2>
+              </div>
+              <button class="ghost-button" id="openFamilyButton" type="button">Abrir calendário</button>
+            </div>
+            <div id="doctorDetail"></div>
+            <form class="note-form" id="doctorNoteForm">
+              <label>
+                Observação do pediatra
+                <textarea id="doctorNote" rows="4" placeholder="Ex.: manter rotina, reforçar caminhada, revisar evolução no retorno."></textarea>
+              </label>
+              <button class="primary-button" type="submit">Salvar observação</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel report-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Relatório</p>
+              <h2>Texto para consulta</h2>
+            </div>
+          </div>
+          <textarea id="reportText" rows="8" readonly></textarea>
+        </section>
+      </main>
+      </div>
+    </div>
+
+    <template id="kidItemTemplate">
+      <button class="kid-item" type="button">
+        <span class="mini-avatar"></span>
+        <span class="kid-copy">
+          <strong></strong>
+          <small></small>
+        </span>
+      </button>
+    </template>
+
+    <template id="patientItemTemplate">
+      <button class="patient-item" type="button">
+        <span class="mini-avatar"></span>
+        <span>
+          <strong></strong>
+          <small></small>
+        </span>
+        <b></b>
+      </button>
+    </template>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
