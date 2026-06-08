@@ -100,6 +100,13 @@ on public.profiles for select
 to authenticated
 using (id = auth.uid());
 
+drop policy if exists "users can update own profile" on public.profiles;
+create policy "users can update own profile"
+on public.profiles for update
+to authenticated
+using (id = auth.uid())
+with check (id = auth.uid());
+
 drop policy if exists "parents create children in own clinic" on public.children;
 create policy "parents create children in own clinic"
 on public.children for insert

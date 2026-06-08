@@ -223,9 +223,20 @@ async function ensureProfile() {
 
   if (error) throw error;
   if (existing) {
+    let profile = existing;
+    if (state.authRole === "both" && existing.role !== "both") {
+      const { data: upgradedProfile, error: upgradeError } = await state.supabase
+        .from("profiles")
+        .update({ role: "both" })
+        .eq("id", state.user.id)
+        .select("id, role, full_name, clinic_id, clinics(name)")
+        .single();
+      if (upgradeError) throw upgradeError;
+      profile = upgradedProfile;
+    }
     state.profile = {
-      ...existing,
-      clinicName: existing.clinics?.name || "",
+      ...profile,
+      clinicName: profile.clinics?.name || "",
     };
     return;
   }
